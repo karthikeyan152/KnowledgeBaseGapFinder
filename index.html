@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KB Gap Finder Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f9; color: #333; }
+        .container { max-width: 1300px; margin: 0 auto; }
+        header { background: #1e3a8a; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn { background: #2563eb; color: white; border: none; padding: 10px 20px; font-size: 14px; border-radius: 5px; cursor: pointer; transition: 0.3s; font-weight: bold;}
+        .btn:hover { background: #1d4ed8; }
+        .btn-secondary { background: #475569; }
+        .btn-secondary:hover { background: #334155; }
+        .grid-layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+        .sidebar { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); height: fit-content; }
+        .main-content { display: flex; flex-direction: column; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .results-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media(min-width: 900px) { .results-grid { grid-template-columns: 1fr 1fr; } }
+        .badge { display: inline-block; padding: 4px 8px; background: #ef4444; color: white; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .badge.matched { background: #10b981; }
+        pre { background: #f8fafc; padding: 15px; border-radius: 5px; border: 1px solid #e2e8f0; overflow-x: auto; white-space: pre-wrap; max-height: 300px;}
+        .upload-box { background: #f8fafc; border: 2px dashed #cbd5e1; padding: 15px; text-align: center; border-radius: 6px; margin-bottom: 15px;}
+        .kb-list { list-style: none; padding: 0; margin: 0; }
+        .kb-item { padding: 8px 12px; background: #f1f5f9; margin-bottom: 6px; border-radius: 4px; font-size: 13px; font-weight: 500; display: flex; justify-content: space-between;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 KB Gap Finder Engine</h1>
+            <p>Upload closed tickets CSV, scan your existing Markdown KB library, and auto-generate documentation gaps.</p>
+        </header>
+
+        <div class="grid-layout">
+            <div class="sidebar">
+                <h3>📥 Step 1: Upload Data</h3>
+                <form action="/upload-tickets" method="POST" enctype="multipart/form-data" class="upload-box">
+                    <label style="display:block; margin-bottom:10px; font-size:13px; font-weight:bold;">Closed Tickets (.csv)</label>
+                    <input type="file" name="tickets_file" accept=".csv" required style="font-size:12px; margin-bottom:10px; width:100%;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%;">Upload CSV</button>
+                </form>
+
+                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;">
+
+                <h3>📚 Existing KB Library</h3>
+                <ul class="kb-list">
+                    {% for file in kb_files %}
+                        <li class="kb-item">📄 {{ file }}</li>
+                    {% else %}
+                        <li style="color:#94a3b8; font-size:13px;">No KB articles found yet.</li>
+                    {% endfor %}
+                </ul>
+                
+                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;">
+                
+                <form action="/analyze" method="POST">
+                    <button type="submit" class="btn" style="width: 100%; padding: 15px;">🚀 Run Gap Analysis</button>
+                </form>
+            </div>
+
+            <div class="main-content">
+                {% if msg %}
+                    <div class="card" style="border-left: 5px solid #10b981; background: #f0fdf4;">
+                        <p style="margin:0; color:#166534; font-weight:bold;">{{ msg }}</p>
+                    </div>
+                {% endif %}
+
+                {% if results %}
+                    <h2>Analysis Results</h2>
+                    <div class="results-grid">
+                        {% for cluster in results %}
+                            <div class="card">
+                                <h3>Cluster #{{ cluster.cluster_id }}: {{ cluster.representative_topic }}</h3>
+                                <p><strong>Tickets in Cluster:</strong> {{ cluster.ticket_count }}</p>
+                                <p><strong>Status:</strong> 
+                                    {% if cluster.is_gap %}
+                                        <span class="badge">KB GAP DETECTED</span>
+                                    {% else %}
+                                        <span class="badge matched">MATCHED: {{ cluster.matched_kb }}</span>
+                                    {% endif %}
+                                </p>
+                                
+                                <h4>Sample Tickets found in CSV:</h4>
+                                <ul>
+                                    {% for ticket in cluster.samples %}
+                                        <li><strong>{{ ticket.title }}</strong>: {{ ticket.description }}</li>
+                                    {% endfor %}
+                                </ul>
+
+                                {% if cluster.is_gap %}
+                                    <h4>Drafted KB Article (.md written to folder):</h4>
+                                    <pre>{{ cluster.drafted_kb }}</pre>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="card" style="text-align: center; color: #64748b; padding: 60px 20px;">
+                        <h2>Ready for Analysis</h2>
+                        <p>Upload a CSV file or use the pre-generated mock data, then click "Run Gap Analysis".</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>
